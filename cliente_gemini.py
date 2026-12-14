@@ -30,8 +30,9 @@ def consultar_gemini(
     temperatura: float = TEMPERATURA_PADRAO,
     top_k: int = TOP_K_PADRAO,
     top_p: float = TOP_P_PADRAO,
+    caminhos_pdfs: list[Path] | None = None,
 ) -> dict:
-    """Envia o prompt à API do Google Gemini e retorna o resultado convertido em dicionário."""
+    """Envia o prompt (e eventuais PDFs) à API do Google Gemini e retorna o JSON convertido em dict."""
     if not GEMINI_API_KEY:
         raise RuntimeError(
             "Chave GEMINI_API_KEY não encontrada.\n"
@@ -47,36 +48,51 @@ def consultar_gemini(
         response_mime_type="application/json",
     )
 
-    print(f"\nEnviando documento para '{modelo}' (Google Gemini)...")
+    arquivos_enviados = []
+    try:
+        if caminhos_pdfs:
+            for caminho_pdf in caminhos_pdfs:
+                print(f"Enviando PDF '{caminho_pdf.name}' para leitura nativa no Gemini...")
+                arquivos_enviados.append(cliente.files.upload(file=str(caminho_pdf)))
 
-    texto_bruto = ""
-    ultimo_erro: Exception | None = None
+        conteudo_envio = [*arquivos_enviados, prompt_completo] if arquivos_enviados else prompt_completo
 
-    for tentativa in range(1, 4):
-        try:
-            resposta = cliente.models.generate_content(
-                model=modelo,
-                contents=prompt_completo,
-                config=configuracao,
-            )
-            texto_bruto = resposta.text or ""
-            ultimo_erro = None
-            break
-        except APIError as erro_api:
-            ultimo_erro = erro_api
-            if erro_api.code in (429, 503) and tentativa < 3:
-                espera = tentativa * 4
-                print(f"Servidor ocupado ({erro_api.code}). Tentando novamente em {espera}s...")
-                time.sleep(espera)
-                continue
-            raise RuntimeError(
-                f"A API do Gemini retornou erro ({erro_api.code}): {erro_api.message}"
-            ) from erro_api
-        except Exception as erro:
-            raise RuntimeError(f"Erro durante a comunicação com o Gemini: {erro}") from erro
+        print(f"\nEnviando documento para '{modelo}' (Google Gemini)...")
 
-    if ultimo_erro is not None:
-        raise RuntimeError(f"Falha após 3 tentativas no Gemini: {ultimo_erro}")
+        texto_bruto = ""
+        ultimo_erro: Exception | None = None
+
+        for tentativa in range(1, 4):
+            try:
+                resposta = cliente.models.generate_content(
+                    model=modelo,
+                    contents=conteudo_envio,
+                    config=configuracao,
+                )
+                texto_bruto = resposta.text or ""
+                ultimo_erro = None
+                break
+            except APIError as erro_api:
+                ultimo_erro = erro_api
+                if erro_api.code in (429, 503) and tentativa < 3:
+                    espera = tentativa * 4
+                    print(f"Servidor ocupado ({erro_api.code}). Tentando novamente em {espera}s...")
+                    time.sleep(espera)
+                    continue
+                raise RuntimeError(
+                    f"A API do Gemini retornou erro ({erro_api.code}): {erro_api.message}"
+                ) from erro_api
+            except Exception as erro:
+                raise RuntimeError(f"Erro durante a comunicação com o Gemini: {erro}") from erro
+
+        if ultimo_erro is not None:
+            raise RuntimeError(f"Falha após 3 tentativas no Gemini: {ultimo_erro}")
+    finally:
+        for arq in arquivos_enviados:
+            try:
+                cliente.files.delete(name=arq.name)
+            except Exception:
+                pass
 
     texto_final = _limpar_resposta_json(texto_bruto)
 

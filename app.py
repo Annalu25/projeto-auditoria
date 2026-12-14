@@ -65,6 +65,7 @@ if processar and arquivos_enviados:
 
                 texto_documento = extrair_textos_multiplos_documentos(caminhos_temp)
                 prompt_final = montar_prompt_extracao(texto_documento, tipo_documento)
+                caminhos_pdfs = [c for c in caminhos_temp if c.suffix.lower() == ".pdf"]
 
                 dados_extraidos = consultar_gemini(
                     prompt_completo=prompt_final,
@@ -72,6 +73,7 @@ if processar and arquivos_enviados:
                     temperatura=TEMPERATURA_PADRAO,
                     top_k=TOP_K_PADRAO,
                     top_p=TOP_P_PADRAO,
+                    caminhos_pdfs=caminhos_pdfs,
                 )
 
             st.session_state["sessao_revisao"] = SessaoRevisao(
