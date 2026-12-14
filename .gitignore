@@ -1,0 +1,15 @@
+# Variáveis de ambiente (chaves e senhas)
+.env
+.env.*
+
+# Ambiente virtual
+.venv/
+.venv-win/
+
+# Cache do Python
+__pycache__/
+*.py[cod]
+
+# Arquivos temporários
+*.tmp
+*.log
