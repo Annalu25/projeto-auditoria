@@ -5,11 +5,20 @@ import os
 import psycopg2
 from dotenv import load_dotenv
 
+# Carrega as variáveis de ambiente do arquivo .env (como DATABASE_URL)
 load_dotenv()
 
 
 def _extrair_frases(alteracoes: dict, chaves_possiveis: list[str]) -> list[str]:
-    """Extrai apenas as frases de uma categoria específica (adicionadas ou apagadas)."""
+    """Extrai e normaliza frases de uma categoria específica (adicionadas ou apagadas).
+
+    Args:
+        alteracoes: Dicionário com o detalhamento das alterações da revisão.
+        chaves_possiveis: Lista de chaves alternativas a serem buscadas no dicionário.
+
+    Returns:
+        Lista de strings com as frases extraídas (prefixadas pelo campo, quando aplicável).
+    """
     frases: list[str] = []
 
     for chave in chaves_possiveis:
@@ -25,7 +34,19 @@ def _extrair_frases(alteracoes: dict, chaves_possiveis: list[str]) -> list[str]:
 
 
 def salvar_revisao_no_banco(registro: dict) -> None:
-    """Salva original da IA, frases adicionadas (em alteracoes), frases apagadas e JSON revisado."""
+    """Persiste uma revisão de auditoria na tabela `revisoes_auditoria` do PostgreSQL.
+
+    Salva o JSON original gerado pela IA, as frases adicionadas pelo usuário,
+    as frases removidas e o JSON final revisado.
+
+    Args:
+        registro: Dicionário contendo os dados da revisão (tipo_documento, modelo,
+            documentos_referencia, resumo_alteracoes, alteracoes,
+            resposta_original_ia e resposta_revisada).
+
+    Raises:
+        RuntimeError: Se a variável de ambiente DATABASE_URL não estiver configurada.
+    """
     database_url = os.getenv("DATABASE_URL", "").strip()
     if not database_url:
         raise RuntimeError(

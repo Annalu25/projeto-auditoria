@@ -8,7 +8,8 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY config.py cliente_gemini.py leitor_documentos.py revisao_json.py banco_dados.py app.py ./
+COPY config.py app.py ./
+COPY src/ ./src/
 COPY prompts/ ./prompts/
 
 EXPOSE 8501

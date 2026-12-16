@@ -1,6 +1,5 @@
 """Módulo responsável pela comunicação com a API do Google Gemini e salvamento do JSON gerado."""
 
-from datetime import datetime
 import json
 from pathlib import Path
 import re
@@ -15,12 +14,18 @@ from config import (
     TEMPERATURA_PADRAO,
     TOP_K_PADRAO,
     TOP_P_PADRAO,
-    obter_pasta_downloads,
 )
 
 
 def _limpar_resposta_json(texto_bruto: str) -> str:
-    """Remove eventuais cercas Markdown (```json ... ```) da resposta do modelo."""
+    """Remove eventuais cercas Markdown (```json ... ```) da resposta do modelo.
+
+    Args:
+        texto_bruto: Texto retornado pela API do Gemini.
+
+    Returns:
+        String JSON limpa, pronta para ser convertida via `json.loads`.
+    """
     return re.sub(r"^```(?:json)?\s*|\s*```$", "", texto_bruto.strip()).strip()
 
 
@@ -32,7 +37,27 @@ def consultar_gemini(
     top_p: float = TOP_P_PADRAO,
     caminhos_pdfs: list[Path] | None = None,
 ) -> dict:
-    """Envia o prompt (e eventuais PDFs) à API do Google Gemini e retorna o JSON convertido em dict."""
+    """Envia o prompt (e eventuais PDFs) à API do Google Gemini e retorna o JSON convertido.
+
+    Realiza upload temporário dos PDFs na File API do Gemini, executa até 3 tentativas
+    em caso de indisponibilidade temporária (códigos 429 ou 503) e garante a remoção
+    dos arquivos enviados ao final da requisição.
+
+    Args:
+        prompt_completo: Prompt montado com as instruções e textos extraídos.
+        modelo: Identificador do modelo Gemini a ser utilizado.
+        temperatura: Grau de aleatoriedade da geração.
+        top_k: Limite de tokens candidatos por passo.
+        top_p: Limite de probabilidade acumulada (nucleus sampling).
+        caminhos_pdfs: Lista opcional de caminhos para arquivos PDF a anexar.
+
+    Returns:
+        Dicionário Python resultante do parsing do JSON retornado pela IA.
+
+    Raises:
+        RuntimeError: Se a chave GEMINI_API_KEY estiver ausente, se a API falhar
+            ou se a resposta não for um JSON válido.
+    """
     if not GEMINI_API_KEY:
         raise RuntimeError(
             "Chave GEMINI_API_KEY não encontrada.\n"
@@ -103,17 +128,3 @@ def consultar_gemini(
             f"A resposta do modelo '{modelo}' não pôde ser convertida em JSON válido.\n"
             f"Conteúdo recebido:\n{texto_final or '[vazio]'}"
         ) from erro_json
-
-
-def salvar_resultado_json(dados: dict, identificador_documento: str) -> Path:
-    """Salva o dicionário gerado como arquivo .json na pasta Downloads do sistema."""
-    pasta_downloads = obter_pasta_downloads()
-    nome_base = identificador_documento.strip() or "resultado"
-    carimbo_tempo = datetime.now().strftime("%Y%m%d_%H%M%S")
-
-    caminho_saida = pasta_downloads / f"{nome_base}_{carimbo_tempo}.json"
-
-    conteudo_json = json.dumps(dados, indent=2, ensure_ascii=False)
-    caminho_saida.write_text(conteudo_json, encoding="utf-8")
-
-    return caminho_saida

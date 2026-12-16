@@ -28,6 +28,12 @@ def detectar_campos_editaveis(dados_json: dict[str, Any]) -> list[str]:
     """Identifica as chaves de topo do JSON que armazenam listas de frases (strings).
 
     Prioriza a chave 'Metodologia' quando presente para alinhar ao prompt principal.
+
+    Args:
+        dados_json: Dicionário JSON retornado pela IA.
+
+    Returns:
+        Lista com os nomes das chaves cujos valores são listas de strings.
     """
     campos_encontrados: list[str] = []
 

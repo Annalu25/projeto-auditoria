@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from importlib import import_module
 from pathlib import Path
 
+# Importa python-docx dinamicamente para evitar falha imediata caso não esteja instalado
 try:
     Document = import_module("docx").Document
     TEM_PYTHON_DOCX = True
@@ -12,7 +13,17 @@ except ImportError:
 
 
 def ler_docx(caminho: Path) -> str:
-    """Extrai texto de parágrafos e tabelas de um arquivo .docx."""
+    """Extrai texto de parágrafos e tabelas de um arquivo .docx.
+
+    Args:
+        caminho: Caminho para o arquivo .docx a ser lido.
+
+    Returns:
+        Texto consolidado de parágrafos e linhas de tabelas separadas por ' | '.
+
+    Raises:
+        RuntimeError: Se a biblioteca `python-docx` não estiver instalada.
+    """
     if not TEM_PYTHON_DOCX:
         raise RuntimeError(
             "Para ler arquivos .docx, instale o python-docx: pip install python-docx"
@@ -35,7 +46,18 @@ def ler_docx(caminho: Path) -> str:
 
 
 def extrair_texto_documento(caminho_arquivo: str | Path) -> str:
-    """Identifica a extensão (.docx ou .pdf) e retorna o texto ou a referência para o Gemini."""
+    """Identifica a extensão (.docx ou .pdf) e retorna o texto ou a referência para o Gemini.
+
+    Args:
+        caminho_arquivo: Caminho do arquivo .docx ou .pdf.
+
+    Returns:
+        Texto extraído (para .docx) ou marcador indicando anexo nativo (para .pdf).
+
+    Raises:
+        FileNotFoundError: Se o arquivo não existir.
+        ValueError: Se o formato não for suportado ou o .docx estiver vazio.
+    """
     caminho = Path(caminho_arquivo)
 
     if not caminho.is_file():
@@ -58,7 +80,17 @@ def extrair_texto_documento(caminho_arquivo: str | Path) -> str:
 
 
 def extrair_textos_multiplos_documentos(caminhos: Sequence[str | Path]) -> str:
-    """Consolida o texto de múltiplos documentos de referência com delimitadores."""
+    """Consolida o texto de múltiplos documentos de referência com delimitadores.
+
+    Args:
+        caminhos: Sequência de caminhos de arquivos .docx e/ou .pdf.
+
+    Returns:
+        Texto único contendo todos os documentos delimitados por cabeçalho e rodapé.
+
+    Raises:
+        ValueError: Se a lista de caminhos estiver vazia.
+    """
     if not caminhos:
         raise ValueError("Nenhum documento de referência foi informado para extração.")
 
